@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.txt -text
+*.slnx text eol=crlf
+*.csproj text eol=crlf
