@@ -21,14 +21,12 @@ namespace EatonHomework.App
             return parsedLines;
         }
 
-
         public List<string> SortItems(List<string> items)
         {
             var sortedItems = new List<string>(items);
             sortedItems.Sort();
             return sortedItems;
         }
-
 
         public Node ParseLines(string[] lines)
         {
@@ -37,91 +35,122 @@ namespace EatonHomework.App
                 throw new ArgumentException("Input lines cannot be null or empty.");
             }
 
-            int startIndex = 0;
+            int columnStartIndex = 0;
+            int currentLineIndex = 0;
             var line = lines[0];
-
-            var nextLines = lines.Skip(1).ToArray();
 
             if (string.IsNullOrWhiteSpace(line))
             {
                 throw new ArgumentException("Input line cannot be null or empty.");
             }
 
-            // Check for the presence of "+ " in the line
-            if (TryParseParent(line, nextLines, startIndex, out Node? parsedParent))
-            {
-                return parsedParent;
-            }
+            var nodes = ProcessChildNode(lines, columnStartIndex, currentLineIndex, out _);
+            Console.WriteLine(nodes[0].ToString());
 
-            if (TryParseItem(line, startIndex, out Node? parsedItem))
-            {
-                return parsedItem;
-            }
-
-            return new Node() { Value = "Root", IsItem = false, ChildNodes = new List<Node>() };
+            return nodes[0];
         }
 
-        private bool TryParseParent(string line, string[]? nextLines, int startIndex, [NotNullWhen(true)] out Node? parent)
+        private bool TryParseParent(string[] lines, int columnStartIndex, int currentLineIndex, [NotNullWhen(true)] out Node? parent, out int lastProcessedIndex)
         {
+            lastProcessedIndex = currentLineIndex;
+            var line = lines[currentLineIndex];
             parent = null;
-            var plusIndex = line.IndexOf("+ ", startIndex);
+            var plusIndex = line.IndexOf("+ ", columnStartIndex);
             if (plusIndex >= 0)
             {
+                var value = line.Substring(plusIndex + 2).Trim();
+                Console.WriteLine($"Parsing parent: {value}");
+
                 var node = new Node
                 {
-                    Value = line.Substring(plusIndex + 2).Trim(),
+                    Value = value,
                     IsItem = false,
-                    ChildNodes = nextLines is null ? new List<Node>() : new List<Node> { ProcessChildNode(nextLines, startIndex) }
+                    ChildNodes = lines is null ? new List<Node>() : new List<Node>(ProcessChildNode(lines, columnStartIndex, currentLineIndex+1, out lastProcessedIndex))
                 };
                 parent = node;
+                Console.WriteLine($"Parsed parent: {node.Value}");
                 return true;
             }
-
             return false;
         }
 
-        private Node ProcessChildNode(string[] lines, int startIndex)
+        private Node[] ProcessChildNode(string[] lines, int columnStartIndex, int currentLineIndex, out int lastProcessedIndex)
         {
-            var line = lines[0];
-            var nextLines = lines.Skip(1).ToArray();
-
-            if (line[0] == '├')
-            {
-                // parse subtree and then continue with the next sibling
-            } else if (line[0] == '└')
-            {
-                if (TryParseParent(line, nextLines, startIndex + 3, out Node? parsedParent))
+            lastProcessedIndex = currentLineIndex;
+            if(currentLineIndex == 0) {
+                if (TryParseParent(lines, columnStartIndex, currentLineIndex, out Node? parsedParent, out lastProcessedIndex))
                 {
-                    return parsedParent;
+                    return new Node[] { parsedParent };
+                }
+                return [new Node() { Value = "Root", IsItem = false, ChildNodes = [] }];
+
+            }
+
+            var line = lines[currentLineIndex];
+
+            if (line[columnStartIndex] == '├')
+            {
+                if (TryParseParent(lines, columnStartIndex + 3, currentLineIndex, out Node? parsedParent, out lastProcessedIndex))
+                {
+                    var firstParent = parsedParent;
+
+                    return [firstParent, ..ProcessChildNode(lines, columnStartIndex, lastProcessedIndex+1, out lastProcessedIndex)];
+
+                    //if (TryParseParent(lines, columnStartIndex + 2, lastProcessedIndex+1, out Node? parsedParent2, out lastProcessedIndex))
+                    //{
+                    //    return new Node[] { firstParent, parsedParent2 };
+                    //}
+
+                    //return new Node[] { parsedParent };
                 }
 
-                if (TryParseItem(line, startIndex + 2, out Node? parsedItem))
+                throw new NotImplementedException("├├├├├");
+                //if (TryParseItem(line, columnStartIndex + 2, currentLineIndex, out Node? parsedItem))
+                //{
+                //    return [parsedItem];
+                //}
+
+                throw new ArgumentException("Failed to parse child node.");
+                // parse subtree and then continue with the next sibling
+            }
+            else if (line[columnStartIndex] == '└')
+            {
+                if (TryParseParent(lines, columnStartIndex + 3, currentLineIndex, out Node? parsedParent, out lastProcessedIndex))
                 {
-                    return parsedItem;
+                    return new Node[] { parsedParent };
+                }
+
+                if (TryParseItem(lines, columnStartIndex + 2, currentLineIndex, out Node? parsedItem))
+                {
+                    return new Node[] { parsedItem };
                 }
 
                 throw new ArgumentException("Failed to parse child node.");
             }
-            throw new NotImplementedException("???");
-
+            else
+            {
+                throw new NotImplementedException("???");
+            }
 
         }
 
-        public bool TryParseItem(string line, int startIndex, [NotNullWhen(true)]  out Node? item)
+        public bool TryParseItem(string[] lines, int columnStartIndex, int currentLineIndex, [NotNullWhen(true)] out Node? item)
         {
             item = null;
+            var line = lines[currentLineIndex];
             if (!string.IsNullOrWhiteSpace(line))
             {
-                var minusIndex = line.IndexOf("─ Item: ");
+                var minusIndex = line.IndexOf("─ Item: ", columnStartIndex);
                 if (minusIndex >= 0)
                 {
                     var node = new Node
                     {
                         Value = line.Substring(minusIndex + 8).Trim(),
-                        IsItem = true,
+                        IsItem = true,  
                         ChildNodes = new List<Node>()
                     };
                     item = node;
+                    Console.WriteLine($"Parsed item: {node.Value}");
                     return true;
                 }
             }
