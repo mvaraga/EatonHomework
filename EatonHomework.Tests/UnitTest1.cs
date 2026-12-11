@@ -1,4 +1,6 @@
-﻿namespace EatonHomework.Tests
+﻿using EatonHomework.App;
+
+namespace EatonHomework.Tests
 {
     public class Tests
     {
@@ -8,9 +10,262 @@
         }
 
         [Test]
-        public void Test1()
+        public void SmallDataFile_CanBeRead()
         {
-            Assert.Pass();
+            var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "data", "Data.small.txt");
+            var lines = File.ReadAllLines(path);
+
+            Assert.That(lines, Is.Not.Empty);
         }
+
+        [Test]
+        public void MediumDataFile_CanBeRead()
+        {
+            var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "data", "Data.medium.txt");
+            var lines = File.ReadAllLines(path);
+            Assert.That(lines, Is.Not.Empty);
+        }
+
+        [Test]
+        public void SmallDataFile_ReturnsListOfItems()
+        {
+            var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "data", "Data.small.txt");
+            var lines = File.ReadAllLines(path);
+            var parser = new Parser();
+            var parsedLines = parser.GetItems(lines);
+            Assert.Multiple(() =>
+            {
+                Assert.That(parsedLines, Is.Not.Empty);
+                Assert.That(parsedLines.Count, Is.EqualTo(5));
+                Assert.That(parsedLines[0], Is.EqualTo("Cookies"));
+                Assert.That(parsedLines[1], Is.EqualTo("Coffee Mug"));
+                Assert.That(parsedLines[2], Is.EqualTo("Milk"));
+                Assert.That(parsedLines[3], Is.EqualTo("Mobile Phone"));
+                Assert.That(parsedLines[4], Is.EqualTo("Pencils"));
+            });
+        }
+
+        [Test]
+        public void MediumDataFile_ReturnsListOfItems()
+        {
+            var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "data", "Data.medium.txt");
+            var lines = File.ReadAllLines(path);
+            var parser = new Parser();
+            var parsedLines = parser.GetItems(lines);
+            Assert.Multiple(() =>
+            {
+                Assert.That(parsedLines, Is.Not.Empty);
+                Assert.That(parsedLines.Count, Is.EqualTo(9));
+                Assert.That(parsedLines[0], Is.EqualTo("Granola Bars"));
+                Assert.That(parsedLines[1], Is.EqualTo("Orange Juice"));
+                Assert.That(parsedLines[2], Is.EqualTo("Notepad"));
+                Assert.That(parsedLines[3], Is.EqualTo("Envelope Pack"));
+                Assert.That(parsedLines[4], Is.EqualTo("Travel Backpack"));
+                Assert.That(parsedLines[5], Is.EqualTo("Shoe Box"));
+                Assert.That(parsedLines[6], Is.EqualTo("Allen Wrench Set"));
+                Assert.That(parsedLines[7], Is.EqualTo("Work Gloves"));
+                Assert.That(parsedLines[8], Is.EqualTo("Flashlight"));
+            });
+        }
+
+        [Test]
+        public void SortedItems_ReturnsItemsInAlphabeticalOrder()
+        {
+            var items = new List<string> { "Zebra", "Apple", "Banana" };
+            var parser = new Parser();
+            var sortedItems = parser.SortItems(items);
+            Assert.Multiple(() =>
+            {
+                Assert.That(sortedItems[0], Is.EqualTo("Apple"));
+                Assert.That(sortedItems[1], Is.EqualTo("Banana"));
+                Assert.That(sortedItems[2], Is.EqualTo("Zebra"));
+            });
+        }
+
+        [Test]
+        public void SortedItems_ReturnsitemsInAlphabeticalOrder2()
+        {
+            var items = new List<string> { "Cookies", "Coffee Mug", "Milk", "Mobile Phone", "Pencils" };
+            var parser = new Parser();
+            var sortedItems = parser.SortItems(items);
+            Assert.Multiple(() =>
+            {
+                Assert.That(sortedItems[0], Is.EqualTo("Coffee Mug"));
+                Assert.That(sortedItems[1], Is.EqualTo("Cookies"));
+                Assert.That(sortedItems[2], Is.EqualTo("Milk"));
+                Assert.That(sortedItems[3], Is.EqualTo("Mobile Phone"));
+                Assert.That(sortedItems[4], Is.EqualTo("Pencils"));
+            });
+        }
+
+        [Test]
+        public void SortedItems_ReturnsitemsInAlphabeticalOrder3()
+        {
+            var items = new List<string> { "Granola Bars", "Orange Juice", "Notepad", "Envelope Pack", "Travel Backpack", "Shoe Box", "Allen Wrench Set", "Work Gloves", "Flashlight" };
+            var parser = new Parser();
+            var sortedItems = parser.SortItems(items);
+            Assert.Multiple(() =>
+            {
+                Assert.That(sortedItems[0], Is.EqualTo("Allen Wrench Set"));
+                Assert.That(sortedItems[1], Is.EqualTo("Envelope Pack"));
+                Assert.That(sortedItems[2], Is.EqualTo("Flashlight"));
+                Assert.That(sortedItems[3], Is.EqualTo("Granola Bars"));
+                Assert.That(sortedItems[4], Is.EqualTo("Notepad"));
+                Assert.That(sortedItems[5], Is.EqualTo("Orange Juice"));
+                Assert.That(sortedItems[6], Is.EqualTo("Shoe Box"));
+                Assert.That(sortedItems[7], Is.EqualTo("Travel Backpack"));
+                Assert.That(sortedItems[8], Is.EqualTo("Work Gloves"));
+            });
+        }
+
+        [Test]
+        public void OneLevelOfNesting_ReturnsItemAndParent()
+        {
+            var lines = new string[]
+            {
+                "+ Open the cabinet on the left.",
+                "└── Item: Cookies"
+            };
+            var parser = new Parser();
+            var tree = parser.ParseLines(lines);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tree, Is.Not.Empty);
+                Assert.That(tree.Value, Is.EqualTo("Open the cabinet on the left."));
+                Assert.That(tree.ChildNodes.Count, Is.EqualTo(1));
+                Assert.That(tree.ChildNodes[0].IsItem, Is.True);
+                Assert.That(tree.ChildNodes[0].Value, Is.EqualTo("Cookies"));
+            });
+        }
+
+        [TestCase(
+             "+ Go through the first door on the right.",
+             "├──+ Open the cabinet on the left.",
+             "|  └── Item: Cookies")]
+        [TestCase(
+             "+ Go through the first door on the right.",
+             "└──+ Open the cabinet on the left.",
+             "    └── Item: Cookies")]
+        public void TwoLevelsOfNesting_ReturnsItemAndParent(params string[] lines)
+        {
+            var parser = new Parser();
+            var tree = parser.ParseLines(lines);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tree, Is.Not.Empty);
+                Assert.That(tree.Value, Is.EqualTo("Go through the first door on the right."));
+                Assert.That(tree.ChildNodes.Count, Is.EqualTo(1));
+                Assert.That(tree.ChildNodes[0].IsItem, Is.False);
+                Assert.That(tree.ChildNodes[0].Value, Is.EqualTo("Open the cabinet on the left."));
+                Assert.That(tree.ChildNodes[0].ChildNodes.Count, Is.EqualTo(1));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].IsItem, Is.True);
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].Value, Is.EqualTo("Cookies"));
+            });
+        }
+
+        [Test]
+        public void MoreLevelsOfNesting_ReturnsItemAndParent()
+        {
+            var lines = new string[]
+            {
+                "+ Walk to the end of the hall.",
+                "├──+ Turn left.",
+                "|  └──+ Go through the first door on the right.",
+                "|     ├──+ Open the cabinet on the left.",
+                "|     |  └── Item: Cookies"
+            };
+            var parser = new Parser();
+            var tree = parser.ParseLines(lines);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tree, Is.Not.Empty);
+                Assert.That(tree.Value, Is.EqualTo("Walk to the end of the hall."));
+                Assert.That(tree.ChildNodes.Count, Is.EqualTo(1));
+                Assert.That(tree.ChildNodes[0].IsItem, Is.False);
+                Assert.That(tree.ChildNodes[0].Value, Is.EqualTo("Turn left."));
+                Assert.That(tree.ChildNodes[0].ChildNodes.Count, Is.EqualTo(1));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].IsItem, Is.False);
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].Value, Is.EqualTo("Go through the first door on the right."));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes.Count, Is.EqualTo(1));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].IsItem, Is.False);
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].Value, Is.EqualTo("Open the cabinet on the left."));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].ChildNodes.Count, Is.EqualTo(1));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].ChildNodes[0].IsItem, Is.True);
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].ChildNodes[0].Value, Is.EqualTo("Cookies"));
+            });
+        }
+
+
+        [Test]
+        public void MoreLevelsOfNestingWithMultipleItems_ReturnsItemAndParent()
+        {
+            var lines = new string[]
+            {
+                "+ Walk to the end of the hall.",
+                "└──+ Turn left.",
+                "   └──+ Go through the first door on the right.",
+                "      ├──+ Open the cabinet on the left.",
+                "      |  └── Item: Cookies",
+                "      ├──+ Open the cabinet above the sink.",
+                "      |  └── Item: Coffee Mug",
+                "      └──+ Open the refridgerator.",
+                "         └── Item: Milk  "
+            };
+            var parser = new Parser();
+            var tree = parser.ParseLines(lines);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tree, Is.Not.Empty);
+                Assert.That(tree.Value, Is.EqualTo("Walk to the end of the hall."));
+                Assert.That(tree.ChildNodes.Count, Is.EqualTo(1));
+                Assert.That(tree.ChildNodes[0].IsItem, Is.False);
+                Assert.That(tree.ChildNodes[0].Value, Is.EqualTo("Turn left."));
+                Assert.That(tree.ChildNodes[0].ChildNodes.Count, Is.EqualTo(1));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].IsItem, Is.False);
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].Value, Is.EqualTo("Go through the first door on the right."));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes.Count, Is.EqualTo(3));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].IsItem, Is.False);
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].Value, Is.EqualTo("Open the cabinet on the left."));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].ChildNodes.Count, Is.EqualTo(1));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].ChildNodes[0].IsItem, Is.True);
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].ChildNodes[0].Value, Is.EqualTo("Cookies"));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].IsItem, Is.False);
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].Value, Is.EqualTo("Open the cabinet above the sink."));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].ChildNodes.Count, Is.EqualTo(1));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].ChildNodes[0].IsItem, Is.True);
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].ChildNodes[0].Value, Is.EqualTo("Coffee Mug"));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].IsItem, Is.False);
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].Value, Is.EqualTo("Open the refridgerator."));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].ChildNodes.Count, Is.EqualTo(1));
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].ChildNodes[0].IsItem, Is.True);
+                Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[0].ChildNodes[0].Value, Is.EqualTo("Milk"));
+            });
+        }
+
+
+        [Test]
+        public void ParseItem_JustItem_ReturnsItem()
+        {
+            var line = "─ Item: Cookies";
+            var parser = new Parser();
+            var success = parser.TryParseItem(line, 0, out Node? tree);
+            Assert.That(success, Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tree!.Value, Is.EqualTo("Cookies"));
+                Assert.That(tree!.IsItem, Is.True);
+                Assert.That(tree!.ChildNodes.Count, Is.EqualTo(0));
+            });
+        }
+
+        [Test]
+        public void NoItem_ReturnsDefault()
+        {
+            var line = "─ NoItem: Cookies";
+            var parser = new Parser();
+            var success = parser.TryParseItem(line, 0, out Node? item);
+            Assert.That(success, Is.False);
+        }
+
     }
 }
