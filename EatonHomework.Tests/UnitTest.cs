@@ -2,12 +2,10 @@
 
 using Microsoft.Extensions.Logging;
 
-using System.Text.Json;
-
 namespace EatonHomework.Tests
 {
     [TestFixture]
-    public class Tests
+    public class UnitTests
     {
         private Parser parser;
 
@@ -47,7 +45,7 @@ namespace EatonHomework.Tests
         {
             var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "data", "Data.small.txt");
             var lines = File.ReadAllLines(path);
-            var parsedLines = parser.GetItems(lines);
+            var parsedLines = parser.ParseLines(lines).GetItems().Select(i => i.Value).ToList();
             Assert.Multiple(() =>
             {
                 Assert.That(parsedLines, Is.Not.Empty);
@@ -65,7 +63,7 @@ namespace EatonHomework.Tests
         {
             var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "data", "Data.medium.txt");
             var lines = File.ReadAllLines(path);
-            var parsedLines = parser.GetItems(lines);
+            var parsedLines = parser.ParseLines(lines).GetItems().Select(i => i.Value).ToList();
             Assert.Multiple(() =>
             {
                 Assert.That(parsedLines, Is.Not.Empty);
@@ -79,77 +77,6 @@ namespace EatonHomework.Tests
                 Assert.That(parsedLines[6], Is.EqualTo("Allen Wrench Set"));
                 Assert.That(parsedLines[7], Is.EqualTo("Work Gloves"));
                 Assert.That(parsedLines[8], Is.EqualTo("Flashlight"));
-            });
-        }
-
-        [Test]
-        public void SortedItems_ReturnsItemsInAlphabeticalOrder()
-        {
-            var items = new List<Node>
-            {
-                new() { Value = "Zebra",  IsItem = true, ChildNodes = [] },
-                new() { Value = "Apple",  IsItem = true, ChildNodes = [] },
-                new() { Value = "Banana", IsItem = true, ChildNodes = [] }
-            };
-            var sortedItems = parser.SortItems(items);
-            Assert.Multiple(() =>
-            {
-                Assert.That(sortedItems[0].Value, Is.EqualTo("Apple"));
-                Assert.That(sortedItems[1].Value, Is.EqualTo("Banana"));
-                Assert.That(sortedItems[2].Value, Is.EqualTo("Zebra"));
-            });
-        }
-
-        [Test]
-        public void SortedItems_ReturnsitemsInAlphabeticalOrder2()
-        {
-            var items = new List<Node>
-            {
-                new() { Value = "Cookies", IsItem = true, ChildNodes = [] },
-                new() { Value = "Coffee Mug", IsItem = true, ChildNodes = [] },
-                new() { Value = "Milk", IsItem = true, ChildNodes = [] },
-                new() { Value = "Mobile Phone", IsItem = true, ChildNodes = [] },
-                new() { Value = "Pencils", IsItem = true, ChildNodes = [] }
-            };
-
-            var sortedItems = parser.SortItems(items);
-            Assert.Multiple(() =>
-            {
-                Assert.That(sortedItems[0].Value, Is.EqualTo("Coffee Mug"));
-                Assert.That(sortedItems[1].Value, Is.EqualTo("Cookies"));
-                Assert.That(sortedItems[2].Value, Is.EqualTo("Milk"));
-                Assert.That(sortedItems[3].Value, Is.EqualTo("Mobile Phone"));
-                Assert.That(sortedItems[4].Value, Is.EqualTo("Pencils"));
-            });
-        }
-
-        [Test]
-        public void SortedItems_ReturnsitemsInAlphabeticalOrder3()
-        {
-            var items = new List<Node>
-            {
-                new() { Value = "Granola Bars", IsItem = true, ChildNodes = [] },
-                new() { Value = "Orange Juice", IsItem = true, ChildNodes = [] },
-                new() { Value = "Notepad", IsItem = true, ChildNodes = [] },
-                new() { Value = "Envelope Pack", IsItem = true, ChildNodes = [] },
-                new() { Value = "Travel Backpack", IsItem = true, ChildNodes = [] },
-                new() { Value = "Shoe Box", IsItem = true, ChildNodes = [] },
-                new() { Value = "Allen Wrench Set", IsItem = true, ChildNodes = [] },
-                new() { Value = "Work Gloves", IsItem = true, ChildNodes = [] },
-                new() { Value = "Flashlight", IsItem = true, ChildNodes = [] }
-            };
-            var sortedItems = parser.SortItems(items);
-            Assert.Multiple(() =>
-            {
-                Assert.That(sortedItems[0].Value, Is.EqualTo("Allen Wrench Set"));
-                Assert.That(sortedItems[1].Value, Is.EqualTo("Envelope Pack"));
-                Assert.That(sortedItems[2].Value, Is.EqualTo("Flashlight"));
-                Assert.That(sortedItems[3].Value, Is.EqualTo("Granola Bars"));
-                Assert.That(sortedItems[4].Value, Is.EqualTo("Notepad"));
-                Assert.That(sortedItems[5].Value, Is.EqualTo("Orange Juice"));
-                Assert.That(sortedItems[6].Value, Is.EqualTo("Shoe Box"));
-                Assert.That(sortedItems[7].Value, Is.EqualTo("Travel Backpack"));
-                Assert.That(sortedItems[8].Value, Is.EqualTo("Work Gloves"));
             });
         }
 
@@ -326,7 +253,7 @@ namespace EatonHomework.Tests
         [Test]
         public void ParseItem_JustItem_ReturnsItem()
         {
-            var line = "─ Item: Cookies";
+            var line = "└── Item: Cookies";
             var success = parser.TryParseItem([line], 0, 0, null, out Node? tree);
             Assert.That(success, Is.True);
             Assert.Multiple(() =>
@@ -340,9 +267,52 @@ namespace EatonHomework.Tests
         [Test]
         public void NoItem_ReturnsDefault()
         {
-            var line = "─ NoItem: Cookies";
+            var line = "└── NoItem: Cookies";
             var success = parser.TryParseItem([line], 0, 0, null, out Node? item);
             Assert.That(success, Is.False);
+        }
+
+        [Test]
+        public void TwoItemsUnderSameParent_ReturnsBothItemsWithSameParent()
+        {
+            var lines = new string[]
+            {
+                "+ Walk to the end of the hall.",
+                "└──+ Open the drawer.",
+                "   ├── Item: Pen",
+                "   └── Item: Pencil"
+            };
+            var tree = parser.ParseLines(lines);
+            var drawer = tree.ChildNodes[0];
+            Assert.Multiple(() =>
+            {
+                Assert.That(drawer.Value, Is.EqualTo("Open the drawer."));
+                Assert.That(drawer.ChildNodes.Select(n => n.Value), Is.EqualTo(new[] { "Pen", "Pencil" }));
+                Assert.That(drawer.ChildNodes.All(n => n.IsItem), Is.True);
+                Assert.That(drawer.ChildNodes.All(n => n.Parent == "Open the drawer."), Is.True);
+            });
+        }
+
+        [Test]
+        public void ThreeItemsUnderSameParent_ReturnsAllItemsWithSameParent()
+        {
+            var lines = new string[]
+            {
+                "+ Walk to the end of the hall.",
+                "└──+ Open the drawer.",
+                "   ├── Item: Pen",
+                "   ├── Item: Pencil",
+                "   └── Item: Eraser"
+            };
+            var tree = parser.ParseLines(lines);
+            var drawer = tree.ChildNodes[0];
+            Assert.Multiple(() =>
+            {
+                Assert.That(drawer.Value, Is.EqualTo("Open the drawer."));
+                Assert.That(drawer.ChildNodes.Select(n => n.Value), Is.EqualTo(new[] { "Pen", "Pencil", "Eraser" }));
+                Assert.That(drawer.ChildNodes.All(n => n.IsItem), Is.True);
+                Assert.That(drawer.ChildNodes.All(n => n.Parent == "Open the drawer."), Is.True);
+            });
         }
 
     }

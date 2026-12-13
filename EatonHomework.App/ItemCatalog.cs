@@ -12,7 +12,6 @@
             this.fileReader = fileReader;
         }
 
-
         public void LoadFile(string path)
         {
             var lines = fileReader.ReadFile(path);
@@ -27,7 +26,7 @@
             }
 
             var items = root.GetItems();
-            var sortedItems = parser.SortItems(items);
+            var sortedItems = SortItems(items);
             return sortedItems;
         }
 
@@ -57,6 +56,12 @@
             }
             path.Reverse();
             return path;
+        }
+        private IReadOnlyList<Node> SortItems(IEnumerable<Node> items)
+        {
+            var sortedItems = new List<Node>(items);
+            sortedItems.Sort((x, y) => string.Compare(x.Value, y.Value, StringComparison.OrdinalIgnoreCase));
+            return sortedItems;
         }
     }
 }
