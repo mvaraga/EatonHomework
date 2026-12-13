@@ -10,13 +10,11 @@ namespace EatonHomework.App
                 .AddSimpleConsole()
                 .SetMinimumLevel(LogLevel.Information));
 
-            var parser = new Parser(factory.CreateLogger<Parser>());
+            var catalog = new ItemCatalog(new Parser(factory.CreateLogger<Parser>()));
             var fileReader = new FileReader();
             var lines = fileReader.ReadFile("data/input.txt");
-            var root = parser.ParseLines(lines);
-            var items = root.GetItems();
-            
-            var sortedItems = parser.SortItems(items);
+
+            var sortedItems = catalog.GetSortedItems(lines);
 
             Console.WriteLine("Available items:\n");
             for (int i = 0; i < sortedItems.Count; i++)
@@ -35,10 +33,10 @@ namespace EatonHomework.App
                     var selectedItem = sortedItems[index];
                     Console.WriteLine($"\nYou selected: {selectedItem.Value}");
 
-                    while (selectedItem.ParentNode != null)
+                    var path = catalog.GetItemPath(selectedItem).SkipLast(1);
+                    foreach (var node in path)
                     {
-                        selectedItem = selectedItem.ParentNode;
-                        Console.WriteLine($"{selectedItem.Value}");
+                        Console.WriteLine($"{node}");
                     }
                 }
                 else
