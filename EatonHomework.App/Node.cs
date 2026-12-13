@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace EatonHomework.App
 {
-    internal class Node
+    internal sealed class Node
     {
         private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 

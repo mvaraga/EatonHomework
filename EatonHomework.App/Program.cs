@@ -10,7 +10,7 @@ namespace EatonHomework.App
                 .AddSimpleConsole()
                 .SetMinimumLevel(LogLevel.Information));
 
-            var catalog = new ItemCatalog(new Parser(factory.CreateLogger<Parser>()), new FileReader());
+            var catalog = new ItemCatalog(new Parser(factory.CreateLogger<Parser>()));
             try
             {
                 catalog.LoadFile("data/input.txt");

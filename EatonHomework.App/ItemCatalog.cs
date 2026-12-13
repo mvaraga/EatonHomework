@@ -3,18 +3,16 @@
     internal class ItemCatalog
     {
         private readonly Parser parser;
-        private readonly FileReader fileReader;
         private Node? root;
 
-        public ItemCatalog(Parser parser, FileReader fileReader)
+        public ItemCatalog(Parser parser)
         {
             this.parser = parser;
-            this.fileReader = fileReader;
         }
 
         public void LoadFile(string path)
         {
-            var lines = fileReader.ReadFile(path);
+            var lines = File.ReadAllLines(path);
             root = parser.ParseLines(lines);
         }
 
@@ -57,7 +55,8 @@
             path.Reverse();
             return path;
         }
-        private IReadOnlyList<Node> SortItems(IEnumerable<Node> items)
+
+        private static List<Node> SortItems(IEnumerable<Node> items)
         {
             var sortedItems = new List<Node>(items);
             sortedItems.Sort((x, y) => string.Compare(x.Value, y.Value, StringComparison.OrdinalIgnoreCase));

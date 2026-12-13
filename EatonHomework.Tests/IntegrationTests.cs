@@ -8,22 +8,29 @@ namespace EatonHomework.Tests
     public class IntegrationTests
     {
         private ItemCatalog catalog;
+        private ILoggerFactory loggerFactory;
 
 
         [SetUp]
         public void Setup()
         {
-            var factory = LoggerFactory.Create(builder => builder
+            loggerFactory = LoggerFactory.Create(builder => builder
                 .AddSimpleConsole()
                 .SetMinimumLevel(LogLevel.Information));
-            catalog = new ItemCatalog(new Parser(factory.CreateLogger<Parser>()), new FileReader());
+            catalog = new ItemCatalog(new Parser(loggerFactory.CreateLogger<Parser>()));
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            loggerFactory.Dispose();
         }
 
 
         [Test]
         public void SmallDataset_ReturnsSortedItems()
         {
-            var path = "data/Data.small.txt";
+            var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "data", "Data.small.txt");
             catalog.LoadFile(path);
             var result = catalog.GetSortedItems();
 
@@ -41,7 +48,7 @@ namespace EatonHomework.Tests
         [Test]
         public void MediumDataset_ReturnsSortedItems()
         {
-            var path = "data/Data.medium.txt";
+            var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "data", "Data.medium.txt");
             catalog.LoadFile(path);
             var result = catalog.GetSortedItems();
 

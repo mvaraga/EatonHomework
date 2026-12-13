@@ -4,7 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace EatonHomework.App
 {
-    internal class Parser
+    internal sealed class Parser
     {
         private const int ITEM_INDENTATION = 2; // length of "└─" or "├─" before "- Item: "
         private const int PARENT_INDENTATION = 3; // length of "├──" or "└──" before "+ "
@@ -27,43 +27,42 @@ namespace EatonHomework.App
             }
 
             int columnStartIndex = 0;
-            int currentLineIndex = 0;
-            var line = lines[0];
+            var firstLine = lines[0];
 
-            if (string.IsNullOrWhiteSpace(line) || !line.StartsWith(PARENT_TOKEN, StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(firstLine) || !firstLine.StartsWith(PARENT_TOKEN, StringComparison.OrdinalIgnoreCase))
             {
                 throw new ArgumentException($"The first line must be root direction starting with the '{PARENT_TOKEN}' token.");
             }
 
             var rootNode = new Node
             {
-                Value = line.Substring(PARENT_TOKEN.Length).Trim(),
+                Value = firstLine.Substring(PARENT_TOKEN.Length).Trim(),
                 IsItem = false,
                 ChildNodes = new List<Node>(),
                 ParentNode = null
             };
 
-            logger.LogDebug($"Parsed root node: {rootNode.Value} with {rootNode.ChildNodes.Count} child nodes.");
 
             if (lines.Length > 1)
             {
-                rootNode.ChildNodes = [.. ProcessChildNode(lines, columnStartIndex, currentLineIndex + 1, rootNode, out _)];
+                int lineIndex = 1;
+                rootNode.ChildNodes = [.. ProcessChildNodes(lines, ref lineIndex, columnStartIndex, rootNode)];
             }
+            logger.LogDebug("Parsed root node: {Value} with {ChildNodesCount} child nodes.", rootNode.Value, rootNode.ChildNodes.Count);
 
             return rootNode;
         }
 
-        private bool TryParseParent(string[] lines, int columnStartIndex, int currentLineIndex, Node? existingParentNode, [NotNullWhen(true)] out Node? parent, out int lastProcessedIndex)
+        private bool TryParseParent(string[] lines, ref int lineIndex, int columnStartIndex, Node? existingParentNode, [NotNullWhen(true)] out Node? parent)
         {
             columnStartIndex += PARENT_INDENTATION;
-            lastProcessedIndex = currentLineIndex;
-            var line = lines[currentLineIndex];
+            var line = lines[lineIndex];
             parent = null;
             var plusIndex = line.IndexOf(PARENT_TOKEN, columnStartIndex);
             if (plusIndex >= 0)
             {
                 var value = line.Substring(plusIndex + PARENT_TOKEN.Length).Trim();
-                logger.LogDebug($"Parsing parent: {value}");
+                logger.LogDebug("Parsing parent: {Value}", value);
 
                 var node = new Node
                 {
@@ -72,57 +71,55 @@ namespace EatonHomework.App
                     ChildNodes = [],
                     ParentNode = existingParentNode
                 };
-                node.ChildNodes = lines is not null ? [.. ProcessChildNode(lines, columnStartIndex, currentLineIndex + 1, node, out lastProcessedIndex)] : new List<Node>();
+                lineIndex++;
+                node.ChildNodes = [.. ProcessChildNodes(lines, ref lineIndex, columnStartIndex, node)];
 
                 parent = node;
-                logger.LogDebug($"Parsed parent: {node.Value}");
+                logger.LogDebug("Parsed parent: {Value}", node.Value);
                 return true;
             }
             return false;
         }
 
-        private Node[] ProcessChildNode(string[] lines, int columnStartIndex, int currentLineIndex, Node? existingParentNode, out int lastProcessedIndex)
-        {
-            lastProcessedIndex = currentLineIndex;
 
-            var line = lines[currentLineIndex];
+        private Node[] ProcessChildNodes(string[] lines, ref int lineIndex, int columnStartIndex, Node? existingParentNode)
+        {
+            var line = lines[lineIndex];
 
             if (line[columnStartIndex] == NOT_LAST_CHILD_TOKEN)
             {
-                if (TryParseParent(lines, columnStartIndex, currentLineIndex, existingParentNode, out Node? parsedParent, out lastProcessedIndex))
+                if (TryParseParent(lines, ref lineIndex, columnStartIndex, existingParentNode, out Node? parsedParent))
                 {
-                    var firstParent = parsedParent;
-
-                    return [firstParent, .. ProcessChildNode(lines, columnStartIndex, lastProcessedIndex + 1, existingParentNode, out lastProcessedIndex)];
+                    return [parsedParent, .. ProcessChildNodes(lines, ref lineIndex, columnStartIndex, existingParentNode)];
                 }
 
                 // support for multiple items under the same parent (not defined in specification)
-                if (TryParseItem(lines, columnStartIndex, currentLineIndex, existingParentNode, out Node? parsedItem))
+                if (TryParseItem(lines, ref lineIndex, columnStartIndex, existingParentNode, out Node? parsedItem))
                 {
-                    return [parsedItem, .. ProcessChildNode(lines, columnStartIndex, lastProcessedIndex + 1, existingParentNode, out lastProcessedIndex)];
+                    return [parsedItem, .. ProcessChildNodes(lines, ref lineIndex, columnStartIndex, existingParentNode)];
                 }
             }
             else if (line[columnStartIndex] == LAST_CHILD_TOKEN)
             {
-                if (TryParseParent(lines, columnStartIndex, currentLineIndex, existingParentNode, out Node? parsedParent, out lastProcessedIndex))
+                if (TryParseParent(lines, ref lineIndex, columnStartIndex, existingParentNode, out Node? parsedParent))
                 {
-                    return new Node[] { parsedParent };
+                    return [parsedParent];
                 }
 
-                if (TryParseItem(lines, columnStartIndex, currentLineIndex, existingParentNode, out Node? parsedItem))
-                {
-                    return new Node[] { parsedItem };
+                if (TryParseItem(lines, ref lineIndex, columnStartIndex, existingParentNode, out Node? parsedItem))
+                {   
+                    return [parsedItem];
                 }
             }
-            throw new InvalidDataException($"Unexpected syntax at line {currentLineIndex} at column {columnStartIndex}");
+            throw new InvalidDataException($"Unexpected syntax at line {lineIndex} at column {columnStartIndex}");
 
         }
 
-        public bool TryParseItem(string[] lines, int columnStartIndex, int currentLineIndex, Node? existingNodeParent, [NotNullWhen(true)] out Node? item)
+        private bool TryParseItem(string[] lines, ref int lineIndex, int columnStartIndex, Node? existingNodeParent, [NotNullWhen(true)] out Node? item)
         {
+            var line = lines[lineIndex];
             columnStartIndex += ITEM_INDENTATION;
             item = null;
-            var line = lines[currentLineIndex];
             if (!string.IsNullOrWhiteSpace(line))
             {
                 var minusIndex = line.IndexOf(ITEM_TOKEN, columnStartIndex);
@@ -132,11 +129,12 @@ namespace EatonHomework.App
                     {
                         Value = line.Substring(minusIndex + ITEM_TOKEN.Length).Trim(),
                         IsItem = true,
-                        ChildNodes = new List<Node>()
+                        ChildNodes = [],
+                        ParentNode = existingNodeParent
                     };
-                    node.ParentNode = existingNodeParent;
+                    lineIndex++;
                     item = node;
-                    logger.LogDebug($"Parsed item: {node.Value}");
+                    logger.LogDebug("Parsed item: {Value}", node.Value);
                     return true;
                 }
             }

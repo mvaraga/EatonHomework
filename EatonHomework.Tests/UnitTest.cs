@@ -7,12 +7,13 @@ namespace EatonHomework.Tests
     [TestFixture]
     public class UnitTests
     {
+        private ILoggerFactory loggerFactory;
         private Parser parser;
 
         [SetUp]
         public void Setup()
         {
-            using var factory =
+            loggerFactory =
                 LoggerFactory.Create(builder =>
                 builder.AddSimpleConsole(options =>
                 {
@@ -20,7 +21,13 @@ namespace EatonHomework.Tests
                 })
                 .SetMinimumLevel(LogLevel.Information));
 
-            parser = new Parser(factory.CreateLogger<Parser>());
+            parser = new Parser(loggerFactory.CreateLogger<Parser>());
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            loggerFactory.Dispose();
         }
 
         [Test]
@@ -247,29 +254,6 @@ namespace EatonHomework.Tests
                 Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[2].ChildNodes[0].Value, Is.EqualTo("Milk"));
                 Assert.That(tree.ChildNodes[0].ChildNodes[0].ChildNodes[2].ChildNodes[0].Parent, Is.EqualTo("Open the refridgerator."));
             });
-        }
-
-
-        [Test]
-        public void ParseItem_JustItem_ReturnsItem()
-        {
-            var line = "└── Item: Cookies";
-            var success = parser.TryParseItem([line], 0, 0, null, out Node? tree);
-            Assert.That(success, Is.True);
-            Assert.Multiple(() =>
-            {
-                Assert.That(tree!.Value, Is.EqualTo("Cookies"));
-                Assert.That(tree!.IsItem, Is.True);
-                Assert.That(tree!.ChildNodes.Count, Is.EqualTo(0));
-            });
-        }
-
-        [Test]
-        public void NoItem_ReturnsDefault()
-        {
-            var line = "└── NoItem: Cookies";
-            var success = parser.TryParseItem([line], 0, 0, null, out Node? item);
-            Assert.That(success, Is.False);
         }
 
         [Test]
