@@ -1,9 +1,18 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using Microsoft.Extensions.Logging;
+
+using System.Diagnostics.CodeAnalysis;
 
 namespace EatonHomework.App
 {
     internal class Parser
     {
+        private readonly ILogger<Parser> logger;
+
+        public Parser(ILogger<Parser> logger)
+        {
+            this.logger = logger;
+        }
+
         public List<string> GetItems(string[] lines)
         {
             var parsedLines = new List<string>();
@@ -21,10 +30,10 @@ namespace EatonHomework.App
             return parsedLines;
         }
 
-        public List<string> SortItems(List<string> items)
+        public IReadOnlyList<Node> SortItems(IEnumerable<Node> items)
         {
-            var sortedItems = new List<string>(items);
-            sortedItems.Sort();
+            var sortedItems = new List<Node>(items);
+            sortedItems.Sort((x, y) => string.Compare(x.Value, y.Value, StringComparison.OrdinalIgnoreCase));
             return sortedItems;
         }
 
@@ -44,13 +53,13 @@ namespace EatonHomework.App
                 throw new ArgumentException("Input line cannot be null or empty.");
             }
 
-            var nodes = ProcessChildNode(lines, columnStartIndex, currentLineIndex, out _);
-            Console.WriteLine(nodes[0].ToString());
+            var nodes = ProcessChildNode(lines, columnStartIndex, currentLineIndex, null, out _);
+            logger.LogDebug($"Parsed nodes: {string.Join(", ", nodes.Select(n => n.ToString()))}");
 
             return nodes[0];
         }
 
-        private bool TryParseParent(string[] lines, int columnStartIndex, int currentLineIndex, [NotNullWhen(true)] out Node? parent, out int lastProcessedIndex)
+        private bool TryParseParent(string[] lines, int columnStartIndex, int currentLineIndex, Node? existingParentNode, [NotNullWhen(true)] out Node? parent, out int lastProcessedIndex)
         {
             lastProcessedIndex = currentLineIndex;
             var line = lines[currentLineIndex];
@@ -59,26 +68,30 @@ namespace EatonHomework.App
             if (plusIndex >= 0)
             {
                 var value = line.Substring(plusIndex + 2).Trim();
-                Console.WriteLine($"Parsing parent: {value}");
+                logger.LogDebug($"Parsing parent: {value}");
 
                 var node = new Node
                 {
                     Value = value,
                     IsItem = false,
-                    ChildNodes = lines is null ? new List<Node>() : new List<Node>(ProcessChildNode(lines, columnStartIndex, currentLineIndex+1, out lastProcessedIndex))
+                    ChildNodes = [],
+                    ParentNode = existingParentNode
                 };
+                node.ChildNodes = lines is not null ? [.. ProcessChildNode(lines, columnStartIndex, currentLineIndex + 1, node, out lastProcessedIndex)] : new List<Node>();
+
                 parent = node;
-                Console.WriteLine($"Parsed parent: {node.Value}");
+                logger.LogDebug($"Parsed parent: {node.Value}");
                 return true;
             }
             return false;
         }
 
-        private Node[] ProcessChildNode(string[] lines, int columnStartIndex, int currentLineIndex, out int lastProcessedIndex)
+        private Node[] ProcessChildNode(string[] lines, int columnStartIndex, int currentLineIndex, Node? existingParentNode, out int lastProcessedIndex)
         {
             lastProcessedIndex = currentLineIndex;
-            if(currentLineIndex == 0) {
-                if (TryParseParent(lines, columnStartIndex, currentLineIndex, out Node? parsedParent, out lastProcessedIndex))
+            if (currentLineIndex == 0)
+            {
+                if (TryParseParent(lines, columnStartIndex, currentLineIndex, existingParentNode, out Node? parsedParent, out lastProcessedIndex))
                 {
                     return new Node[] { parsedParent };
                 }
@@ -90,11 +103,11 @@ namespace EatonHomework.App
 
             if (line[columnStartIndex] == '├')
             {
-                if (TryParseParent(lines, columnStartIndex + 3, currentLineIndex, out Node? parsedParent, out lastProcessedIndex))
+                if (TryParseParent(lines, columnStartIndex + 3, currentLineIndex, existingParentNode, out Node? parsedParent, out lastProcessedIndex))
                 {
                     var firstParent = parsedParent;
 
-                    return [firstParent, ..ProcessChildNode(lines, columnStartIndex, lastProcessedIndex+1, out lastProcessedIndex)];
+                    return [firstParent, .. ProcessChildNode(lines, columnStartIndex, lastProcessedIndex + 1, existingParentNode, out lastProcessedIndex)];
 
                     //if (TryParseParent(lines, columnStartIndex + 2, lastProcessedIndex+1, out Node? parsedParent2, out lastProcessedIndex))
                     //{
@@ -115,12 +128,12 @@ namespace EatonHomework.App
             }
             else if (line[columnStartIndex] == '└')
             {
-                if (TryParseParent(lines, columnStartIndex + 3, currentLineIndex, out Node? parsedParent, out lastProcessedIndex))
+                if (TryParseParent(lines, columnStartIndex + 3, currentLineIndex, existingParentNode, out Node? parsedParent, out lastProcessedIndex))
                 {
                     return new Node[] { parsedParent };
                 }
 
-                if (TryParseItem(lines, columnStartIndex + 2, currentLineIndex, out Node? parsedItem))
+                if (TryParseItem(lines, columnStartIndex + 2, currentLineIndex, existingParentNode, out Node? parsedItem))
                 {
                     return new Node[] { parsedItem };
                 }
@@ -134,7 +147,7 @@ namespace EatonHomework.App
 
         }
 
-        public bool TryParseItem(string[] lines, int columnStartIndex, int currentLineIndex, [NotNullWhen(true)] out Node? item)
+        public bool TryParseItem(string[] lines, int columnStartIndex, int currentLineIndex, Node? existingNodeParent, [NotNullWhen(true)] out Node? item)
         {
             item = null;
             var line = lines[currentLineIndex];
@@ -146,11 +159,12 @@ namespace EatonHomework.App
                     var node = new Node
                     {
                         Value = line.Substring(minusIndex + 8).Trim(),
-                        IsItem = true,  
+                        IsItem = true,
                         ChildNodes = new List<Node>()
                     };
+                    node.ParentNode = existingNodeParent;
                     item = node;
-                    Console.WriteLine($"Parsed item: {node.Value}");
+                    logger.LogDebug($"Parsed item: {node.Value}");
                     return true;
                 }
             }

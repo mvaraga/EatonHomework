@@ -10,8 +10,6 @@ namespace EatonHomework.App
         {
             return File.ReadAllLines(path);
         }
-
-        
-
     }
 }
+ 
