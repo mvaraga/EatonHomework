@@ -20,7 +20,7 @@ namespace EatonHomework.Tests
                 {
                     options.TimestampFormat = "HH:mm:ss ";
                 })
-                .SetMinimumLevel(LogLevel.Debug));
+                .SetMinimumLevel(LogLevel.Information));
 
             parser = new Parser(factory.CreateLogger<Parser>());
         }
