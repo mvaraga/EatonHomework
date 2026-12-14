@@ -1,0 +1,19 @@
+{
+  "profiles": {
+    "EatonHomework.App": {
+      "commandName": "Project",
+      "commandLineArgs": "\"C:/Users/majo/Data.medium.txt\""
+    },
+    "EatonHomework.App.Small": {
+      "commandName": "Project",
+      "commandLineArgs": "\"data/Data.small.txt\""
+    },
+    "EatonHomework.App.Medium": {
+      "commandName": "Project",
+      "commandLineArgs": "\"data/Data.medium.txt\""
+    },
+    "EatonHomework.App.Default": {
+      "commandName": "Project"
+    }
+  }
+}

@@ -6,6 +6,13 @@ namespace EatonHomework.App
     {
         static void Main(string[] args)
         {
+            if(args.Length == 0)
+            {
+                Console.WriteLine("File not specified. Default file \"data/input.txt\" is used");
+            }
+
+            var filePath = args.Length > 0 ? args[0] : "data/input.txt";
+
             using var factory = LoggerFactory.Create(builder => builder
                 .AddSimpleConsole()
                 .SetMinimumLevel(LogLevel.Information));
@@ -13,7 +20,7 @@ namespace EatonHomework.App
             var catalog = new ItemCatalog(new Parser(factory.CreateLogger<Parser>()));
             try
             {
-                catalog.LoadFile("data/input.txt");
+                catalog.LoadFile(filePath);
             }
             catch (Exception ex)
             {
